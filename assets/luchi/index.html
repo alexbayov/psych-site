@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Qa6jNJdyTwaC3du3ukHusIISqmNDFXSByndRb5OQ3RE='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; manifest-src 'self'; connect-src https://luchi-5-175-188-229.sslip.io; frame-src 'self' about:; base-uri 'none'; form-action 'none'; object-src 'none'">
   <script>window.luchiInvitation=location.hash.slice(1);if(location.hash){const home=new URLSearchParams(location.search).get('launch')==='home';history.replaceState(null,'',location.pathname+(home?'?launch=home':''));}</script>
   <title>Лучи · Расписание</title>
-  <meta name="theme-color" content="#f6f7f8">
+  <meta name="theme-color" content="#f7f7f2">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Лучи">
@@ -16,26 +16,30 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/luchi-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/luchi-180.png">
-  <link rel="stylesheet" href="entry.css?v=7c972827d318">
+  <link rel="stylesheet" href="entry.css?v=18f67f756fd1">
   <script defer src="link.js?v=73586497b7e6"></script>
   <script defer src="enroll.js?v=9f8957089c03"></script>
-  <script defer src="app.js?v=789fde99e066"></script>
+  <script defer src="app.js?v=54c55384a4e6"></script>
 </head>
 <body>
   <main id="entry" hidden>
-    <section>
-      <p class="brand">Лучи</p>
-      <h1>Расписание</h1>
-      <p id="message" role="status" aria-live="polite">Подключаемся…</p>
-      <button id="action" type="button" hidden></button>
-      <form id="code-form" method="post" autocomplete="off" hidden>
-        <label for="connection-code">Код подключения</label>
-        <input id="connection-code" type="text" autocomplete="off" autocapitalize="none"
-               autocorrect="off" spellcheck="false" enterkeyhint="go" required>
-        <button type="submit">Подключить iPhone</button>
-      </form>
-      <noscript>Для просмотра расписания включите JavaScript в Safari.</noscript>
-    </section>
+    <header class="entry-top">
+      <p class="brand"><img src="icons/luchi-180.png" width="21" height="21" alt="">Лучи</p>
+    </header>
+    <div class="entry-content">
+      <section class="entry-card" aria-labelledby="entry-title">
+        <h1 id="entry-title">Расписание</h1>
+        <p id="message" role="status" aria-live="polite">Подключаемся…</p>
+        <button id="action" type="button" hidden></button>
+        <form id="code-form" method="post" autocomplete="off" hidden>
+          <label for="connection-code">Код подключения</label>
+          <input id="connection-code" type="text" autocomplete="off" autocapitalize="none"
+                 autocorrect="off" spellcheck="false" enterkeyhint="go" required>
+          <button type="submit">Подключить iPhone</button>
+        </form>
+        <noscript>Для просмотра расписания включите JavaScript в Safari.</noscript>
+      </section>
+    </div>
   </main>
   <iframe id="dashboard" title="Дашборд Лучи" sandbox="allow-same-origin allow-forms allow-scripts" referrerpolicy="no-referrer" hidden></iframe>
 </body>

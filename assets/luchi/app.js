@@ -39,8 +39,10 @@
       throw Error('route');
     }
     const route = new URL(path, 'https://replica.invalid');
-    const mobilePage = {'/': '/mobile/calendar', '/consultations': '/mobile/consultations'}[route.pathname];
-    const result = await LuchiLink.read(mobilePage ? mobilePage + route.search : path);
+    let endpoint = path;
+    if (route.pathname === '/') endpoint = '/mobile/calendar' + route.search;
+    else if (/^\/(?:consultations$|(?:patients|chat)(?:\/|$)|reference\/)/.test(route.pathname)) endpoint = '/mobile' + path;
+    const result = await LuchiLink.read(endpoint);
     if (result.status === 401 || result.status === 403) throw Error('device-rejected');
     if (result.type.split(';')[0] !== 'text/html') throw Error('type');
     return result;
