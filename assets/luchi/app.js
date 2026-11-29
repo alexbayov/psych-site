@@ -67,7 +67,9 @@
           if (next) el.dataset.luchiRoute = next;
           else if (/^(?:https:\/\/|tel:)/i.test(href)) el.dataset.luchiExternal = href;
         }
-        el.setAttribute('href', '#');
+        // A fragment link in srcdoc can resolve against the public entry page.
+        el.setAttribute('role', 'link');
+        el.tabIndex = 0;
       }
       if (el.localName === 'form') {
         if ((el.getAttribute('method') || 'get').toLowerCase() === 'get') {
@@ -84,7 +86,7 @@
     const policy = "default-src 'none'; script-src 'none'; style-src 'unsafe-inline' " + new URL('visual/', base).href +
       '; font-src ' + new URL('visual/fonts/', base).href + "; img-src data:; form-action 'none'; base-uri 'none'; connect-src 'none'; frame-src 'none'";
     return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-      '<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="' + policy + '"></head><body>' +
+      '<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="' + policy + '"><style>a[role=link]{cursor:pointer}</style></head><body>' +
       template.innerHTML + '</body></html>';
   }
 
@@ -106,8 +108,8 @@
       }
     });
     doc.addEventListener('keydown', event => {
-      if (event.key === 'Enter' && event.target.matches('tr[data-luchi-route]')) {
-        event.preventDefault(); openPage(event.target.dataset.luchiRoute);
+      if (event.key === 'Enter' && event.target.matches('[role="link"][tabindex="0"]')) {
+        event.preventDefault(); event.target.click();
       }
     });
     doc.addEventListener('submit', event => {
