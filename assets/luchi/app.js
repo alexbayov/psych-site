@@ -38,7 +38,9 @@
     if (typeof path !== 'string' || path.length > 4096 || !/^\/(?!\/)/.test(path) || /[\\#\u0000-\u001f]/.test(path)) {
       throw Error('route');
     }
-    const result = await LuchiLink.read(path);
+    const route = new URL(path, 'https://replica.invalid');
+    const mobilePage = {'/': '/mobile/calendar', '/consultations': '/mobile/consultations'}[route.pathname];
+    const result = await LuchiLink.read(mobilePage ? mobilePage + route.search : path);
     if (result.status === 401 || result.status === 403) throw Error('device-rejected');
     if (result.type.split(';')[0] !== 'text/html') throw Error('type');
     return result;
@@ -174,13 +176,19 @@
       const scrollRegion = '.consultations-scroll, .day-panel-scroll';
       const list = content?.querySelector(scrollRegion);
       const listFocused = list && doc.activeElement === list;
-      if (!content || (!listFocused && content.contains(doc.activeElement))) return;
+      const focusedDisclosure = doc.activeElement?.closest('summary')?.parentElement;
+      const disclosureId = content?.contains(focusedDisclosure) ? focusedDisclosure.id : '';
+      if (!content || (!listFocused && !disclosureId && content.contains(doc.activeElement))) return;
       const fresh = prepare(html, currentPath).content.querySelector('.page-wrapper');
       if (!fresh) return;
       const draft = content.querySelector('input[name=q]');
       if (draft) {
         const input = fresh.querySelector('input[name=q]');
         if (input) input.value = draft.value;
+      }
+      for (const disclosure of content.querySelectorAll('details[id][open]')) {
+        const replacement = Array.from(fresh.querySelectorAll('details[id]')).find(item => item.id === disclosure.id);
+        if (replacement) replacement.open = true;
       }
       const view = doc.defaultView;
       const x = view.scrollX, y = view.scrollY;
@@ -191,6 +199,7 @@
         if (listFocused) updatedList?.focus({preventScroll: true});
         updatedList?.scrollTo(left, top);
       }
+      if (disclosureId) doc.getElementById(disclosureId)?.querySelector('summary')?.focus({preventScroll: true});
       view.scrollTo(x, y);
       lastHtml = html;
     } catch {
