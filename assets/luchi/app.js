@@ -163,7 +163,10 @@
       if (!html || html === lastHtml) return;
       const doc = frame.contentDocument;
       const content = doc.querySelector('.page-wrapper');
-      if (!content || content.contains(doc.activeElement)) return;
+      const scrollRegion = '.consultations-scroll, .day-panel-scroll';
+      const list = content?.querySelector(scrollRegion);
+      const listFocused = list && doc.activeElement === list;
+      if (!content || (!listFocused && content.contains(doc.activeElement))) return;
       const fresh = prepare(html, currentPath).content.querySelector('.page-wrapper');
       if (!fresh) return;
       const draft = content.querySelector('input[name=q]');
@@ -171,13 +174,15 @@
         const input = fresh.querySelector('input[name=q]');
         if (input) input.value = draft.value;
       }
-      const scrollRegion = '.consultations-scroll, .day-panel-scroll';
-      const list = content.querySelector(scrollRegion);
       const view = doc.defaultView;
       const x = view.scrollX, y = view.scrollY;
       const left = list?.scrollLeft, top = list?.scrollTop;
       content.replaceWith(fresh);
-      if (list) fresh.querySelector(scrollRegion)?.scrollTo(left, top);
+      if (list) {
+        const updatedList = fresh.querySelector(scrollRegion);
+        if (listFocused) updatedList?.focus({preventScroll: true});
+        updatedList?.scrollTo(left, top);
+      }
       view.scrollTo(x, y);
       lastHtml = html;
     } catch {
