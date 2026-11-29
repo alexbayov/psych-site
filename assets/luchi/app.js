@@ -9,8 +9,14 @@
   const button = document.getElementById('action');
   const routes = new Map();
   let currentPath = '/', generation = 0;
+  const refreshInterval = 60_000;
+  let displayedGeneration = -1, lastHtml = '', lastCheck = 0, timer, refreshing = false;
+  let reads = Promise.resolve();
 
   function notice(text, action, handler) {
+    displayedGeneration = -1;
+    lastHtml = '';
+    clearTimeout(timer);
     entry.hidden = false;
     frame.hidden = true;
     message.textContent = text;
@@ -25,8 +31,15 @@
       throw Error('route');
     }
     const result = await LuchiLink.read(path);
+    if (result.status === 401 || result.status === 403) throw Error('device-rejected');
     if (result.type.split(';')[0] !== 'text/html') throw Error('type');
     return result;
+  }
+
+  function readPage(path, sequence) {
+    const next = reads.then(() => sequence === generation ? request(path) : null);
+    reads = next.then(() => {}, () => {});
+    return next;
   }
 
   function localRoute(href, relativeTo) {
@@ -83,6 +96,10 @@
         el.setAttribute('role', 'link'); el.tabIndex = 0;
       }
     }
+    return template;
+  }
+
+  function frameDocument(template) {
     const policy = "default-src 'none'; script-src 'none'; style-src 'unsafe-inline' " + new URL('visual/', base).href +
       '; font-src ' + new URL('visual/fonts/', base).href + "; img-src data:; form-action 'none'; base-uri 'none'; connect-src 'none'; frame-src 'none'";
     return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -122,10 +139,60 @@
     });
   }
 
-  async function openPage(path, push = true) {
-    const sequence = ++generation;
+  function activeSchedule() {
+    return document.visibilityState === 'visible' && displayedGeneration === generation &&
+      !frame.hidden && ['/', '/consultations'].includes(currentPath.split('?')[0]);
+  }
+
+  function scheduleRefresh() {
+    clearTimeout(timer);
+    if (activeSchedule() && !refreshing) {
+      timer = setTimeout(refreshSchedule, Math.max(0, refreshInterval - (Date.now() - lastCheck)));
+    }
+  }
+
+  async function refreshSchedule() {
+    if (!activeSchedule() || refreshing) return;
+    const sequence = generation;
+    refreshing = true;
+    lastCheck = Date.now();
     try {
-      const reply = await request(path);
+      const reply = await readPage(currentPath, sequence);
+      if (sequence !== generation || !activeSchedule() || reply.status !== 200) return;
+      const html = new TextDecoder().decode(reply.body);
+      if (!html || html === lastHtml) return;
+      const doc = frame.contentDocument;
+      const content = doc.querySelector('.page-wrapper');
+      if (!content || content.contains(doc.activeElement)) return;
+      const fresh = prepare(html, currentPath).content.querySelector('.page-wrapper');
+      if (!fresh) return;
+      const draft = content.querySelector('input[name=q]');
+      if (draft) {
+        const input = fresh.querySelector('input[name=q]');
+        if (input) input.value = draft.value;
+      }
+      const scrollRegion = '.consultations-scroll, .day-panel-scroll';
+      const list = content.querySelector(scrollRegion);
+      const view = doc.defaultView;
+      const x = view.scrollX, y = view.scrollY;
+      const left = list?.scrollLeft, top = list?.scrollTop;
+      content.replaceWith(fresh);
+      if (list) fresh.querySelector(scrollRegion)?.scrollTo(left, top);
+      view.scrollTo(x, y);
+      lastHtml = html;
+    } catch {
+      // Leave the current readable snapshot in place until the next check.
+    } finally {
+      refreshing = false;
+      scheduleRefresh();
+    }
+  }
+
+  async function openPage(path, push = true, onRejected) {
+    const sequence = ++generation;
+    clearTimeout(timer);
+    try {
+      const reply = await readPage(path, sequence);
       if (sequence !== generation) return;
       const html = new TextDecoder().decode(reply.body);
       if (!html) throw Error('page');
@@ -134,42 +201,58 @@
         if (sequence !== generation) return;
         bindFrame(path);
         frame.hidden = false; entry.hidden = true;
+        displayedGeneration = sequence;
+        lastHtml = html;
+        lastCheck = Date.now();
+        scheduleRefresh();
       };
-      frame.srcdoc = prepare(html, path);
+      frame.srcdoc = frameDocument(prepare(html, path));
       if (push && currentPath !== path) {
         const id = crypto.randomUUID();
         routes.set(id, path);
         history.pushState({id}, '', location.pathname);
       }
       currentPath = path;
-    } catch {
-      if (sequence === generation) notice('Домашний ПК сейчас не ответил. Проверьте связь и повторите попытку.',
-        'Повторить', () => openPage(path, push));
+    } catch (error) {
+      if (sequence !== generation) return;
+      if (error.message === 'device-rejected' && onRejected) return onRejected();
+      notice('Домашний ПК сейчас не ответил. Проверьте связь и повторите попытку.',
+        'Повторить', () => openPage(path, push, onRejected));
     }
   }
 
-  async function start() {
-    try {
-      if (window.top !== window.self) return notice('Откройте личную ссылку в отдельной вкладке Safari.');
-      if (invitation) {
-        notice('Подключите этот браузер, чтобы открыть расписание с домашнего ПК.', 'Подключить iPhone', async () => {
-          button.disabled = true;
-          try {
-            const keys = await window.redeemLuchiInvite(invitation, LuchiLink.gateway);
-            invitation = '';
-            await LuchiLink.saveKeys(keys);
-            notice('Открываем календарь…');
-            await openPage('/', false);
-          } catch {
-            notice('Не удалось подключить устройство. Проверьте связь или откройте новое приглашение.', 'Повторить', start);
-          }
-        });
-      } else if (await LuchiLink.loadKeys()) {
+  function showInvitation() {
+    notice('Подключите этот браузер, чтобы открыть расписание с домашнего ПК.', 'Подключить iPhone', async () => {
+      const sequence = generation;
+      button.disabled = true;
+      try {
+        const keys = await window.redeemLuchiInvite(invitation, LuchiLink.gateway);
+        if (sequence !== generation) return;
+        await LuchiLink.saveKeys(keys);
+        if (sequence !== generation) return;
+        invitation = '';
+        notice('Открываем календарь…');
         await openPage('/', false);
-      } else {
-        notice('Для первого входа откройте личную ссылку-приглашение на этом устройстве.');
+      } catch {
+        if (sequence === generation) notice('Не удалось подключить устройство. Проверьте связь или откройте новое приглашение.', 'Повторить', showInvitation);
       }
+    });
+  }
+
+  async function start() {
+    const sequence = ++generation;
+    const hasInvitation = /^[A-Za-z0-9_-]{43}$/.test(invitation || '');
+    const home = new URL('../../', base);
+    try {
+      const keys = await LuchiLink.loadKeys();
+      if (sequence !== generation) return;
+      if (!keys && !hasInvitation) return location.replace(home);
+      if (window.top !== window.self) return notice('Откройте личную ссылку в отдельной вкладке Safari.');
+      if (keys) await openPage('/', false, hasInvitation ? showInvitation : undefined);
+      else showInvitation();
     } catch {
+      if (sequence !== generation) return;
+      if (!hasInvitation) return location.replace(home);
       notice('Для входа откройте страницу в обычной вкладке Safari с включённым хранилищем сайта.', 'Повторить', start);
     }
   }
@@ -185,10 +268,13 @@
   });
   window.addEventListener('pagehide', () => {
     ++generation;
+    lastHtml = '';
+    clearTimeout(timer);
     frame.onload = null;
     frame.removeAttribute('srcdoc');
     frame.hidden = true;
   });
+  document.addEventListener('visibilitychange', scheduleRefresh);
   window.addEventListener('pageshow', event => { if (event.persisted) start(); });
   start();
 })();

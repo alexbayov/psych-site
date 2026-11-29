@@ -72,6 +72,7 @@
       body: JSON.stringify({id, iv: encode(iv), data: encode(new Uint8Array(ciphertext))}),
       credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', redirect: 'error',
       signal: AbortSignal.timeout(20000)});
+    if (response.status === 401 || response.status === 403) throw Error('device-rejected');
     if (!response.ok) throw Error('gateway');
     const reply = await response.json();
     if (reply.id !== id || typeof reply.data !== 'string' || reply.data.length > 18000000) throw Error('envelope');
