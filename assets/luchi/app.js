@@ -7,6 +7,9 @@
   const entry = document.getElementById('entry');
   const message = document.getElementById('message');
   const button = document.getElementById('action');
+  const codeForm = document.getElementById('code-form');
+  const codeInput = document.getElementById('connection-code');
+  const codePattern = /^[A-Za-z0-9_-]{43}$/;
   const routes = new Map();
   let currentPath = '/', generation = 0;
   const refreshInterval = 60_000;
@@ -20,6 +23,8 @@
     entry.hidden = false;
     frame.hidden = true;
     message.textContent = text;
+    if (codeForm) codeForm.hidden = true;
+    if (codeInput) codeInput.value = '';
     button.hidden = !action;
     button.disabled = false;
     button.textContent = action || '';
@@ -201,6 +206,7 @@
       if (sequence !== generation) return;
       const html = new TextDecoder().decode(reply.body);
       if (!html) throw Error('page');
+      clearConnectQuery();
       frame.hidden = true;
       frame.onload = () => {
         if (sequence !== generation) return;
@@ -226,38 +232,67 @@
     }
   }
 
-  function showInvitation() {
-    notice('Подключите этот браузер, чтобы открыть расписание с домашнего ПК.', 'Подключить iPhone', async () => {
-      const sequence = generation;
-      button.disabled = true;
-      try {
-        const keys = await window.redeemLuchiInvite(invitation, LuchiLink.gateway);
-        if (sequence !== generation) return;
-        await LuchiLink.saveKeys(keys);
-        if (sequence !== generation) return;
-        invitation = '';
-        notice('Открываем календарь…');
-        await openPage('/', false);
-      } catch {
-        if (sequence === generation) notice('Не удалось подключить устройство. Проверьте связь или откройте новое приглашение.', 'Повторить', showInvitation);
-      }
-    });
+  function manualConnection() {
+    return codeForm && codeInput && new URLSearchParams(location.search).get('connect') === '1';
   }
+
+  function clearConnectQuery() {
+    if (manualConnection()) history.replaceState(history.state, '', location.pathname);
+  }
+
+  async function connect(code, retry) {
+    const sequence = generation;
+    notice('Подключаем iPhone…');
+    try {
+      const keys = await window.redeemLuchiInvite(code, LuchiLink.gateway);
+      if (sequence !== generation) return;
+      await LuchiLink.saveKeys(keys);
+      if (sequence !== generation) return;
+      invitation = '';
+      clearConnectQuery();
+      notice('Открываем календарь…');
+      await openPage('/', false);
+    } catch {
+      if (sequence === generation) notice('Не удалось подключить устройство. Проверьте связь или используйте новое приглашение.', 'Повторить', retry);
+    }
+  }
+
+  function showInvitation() {
+    notice('Подключите этот браузер, чтобы открыть расписание с домашнего ПК.', 'Подключить iPhone',
+      () => connect(invitation, showInvitation));
+  }
+
+  function showCodeForm() {
+    notice('Вставьте код из личного приглашения.');
+    codeForm.hidden = false;
+  }
+
+  codeForm?.addEventListener('submit', event => {
+    event.preventDefault();
+    if (codeForm.hidden || !manualConnection()) return;
+    const code = codeInput.value.trim();
+    if (!codePattern.test(code)) {
+      message.textContent = 'Код должен содержать 43 символа. Скопируйте его целиком.';
+      codeInput.focus();
+      return;
+    }
+    connect(code, showCodeForm);
+  });
 
   async function start() {
     const sequence = ++generation;
-    const hasInvitation = /^[A-Za-z0-9_-]{43}$/.test(invitation || '');
+    const enroll = codePattern.test(invitation || '') ? showInvitation : manualConnection() ? showCodeForm : null;
     const home = new URL('../../', base);
     try {
       const keys = await LuchiLink.loadKeys();
       if (sequence !== generation) return;
-      if (!keys && !hasInvitation) return location.replace(home);
+      if (!keys && !enroll) return location.replace(home);
       if (window.top !== window.self) return notice('Откройте личную ссылку в отдельной вкладке Safari.');
-      if (keys) await openPage('/', false, hasInvitation ? showInvitation : undefined);
-      else showInvitation();
+      if (keys) await openPage('/', false, enroll);
+      else enroll();
     } catch {
       if (sequence !== generation) return;
-      if (!hasInvitation) return location.replace(home);
+      if (!enroll) return location.replace(home);
       notice('Для входа откройте страницу в обычной вкладке Safari с включённым хранилищем сайта.', 'Повторить', start);
     }
   }
@@ -274,6 +309,7 @@
   window.addEventListener('pagehide', () => {
     ++generation;
     lastHtml = '';
+    if (codeInput) codeInput.value = '';
     clearTimeout(timer);
     frame.onload = null;
     frame.removeAttribute('srcdoc');

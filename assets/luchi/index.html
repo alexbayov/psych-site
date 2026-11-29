@@ -9,10 +9,10 @@
   <script>window.luchiInvitation=location.hash.slice(1);if(location.hash)history.replaceState(null,'',location.pathname);</script>
   <title>Лучи · Расписание</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="entry.css">
-  <script defer src="link.js"></script>
-  <script defer src="enroll.js"></script>
-  <script defer src="app.js"></script>
+  <link rel="stylesheet" href="entry.css?v=7c972827d318">
+  <script defer src="link.js?v=73586497b7e6"></script>
+  <script defer src="enroll.js?v=9f8957089c03"></script>
+  <script defer src="app.js?v=e3217eb3fb4e"></script>
 </head>
 <body>
   <main id="entry" hidden>
@@ -21,6 +21,12 @@
       <h1>Расписание</h1>
       <p id="message" role="status" aria-live="polite">Подключаемся…</p>
       <button id="action" type="button" hidden></button>
+      <form id="code-form" method="post" autocomplete="off" hidden>
+        <label for="connection-code">Код подключения</label>
+        <input id="connection-code" type="text" autocomplete="off" autocapitalize="none"
+               autocorrect="off" spellcheck="false" enterkeyhint="go" required>
+        <button type="submit">Подключить iPhone</button>
+      </form>
       <noscript>Для просмотра расписания включите JavaScript в Safari.</noscript>
     </section>
   </main>
