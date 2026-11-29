@@ -94,5 +94,7 @@ iframe { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; b
   .entry-top { min-height: 72px; padding-inline: 32px; }
 }
 @media (max-width: 359px) {
+  .brand { gap: 4px; font-size: 17px; letter-spacing: -.045em; }
+  .brand img { width: 17px; height: 17px; }
   .entry-top { padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right)); }
 }
