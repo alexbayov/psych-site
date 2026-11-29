@@ -20,35 +20,13 @@
     button.onclick = handler || null;
   }
 
-  async function register() {
-    const registration = await navigator.serviceWorker.register(new URL('worker.js', base), {scope: base.pathname});
-    await navigator.serviceWorker.ready;
-    if (navigator.serviceWorker.controller?.scriptURL === new URL('worker.js', base).href) return;
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { done(); reject(Error('worker')); }, 10000);
-      function done() { clearTimeout(timer); navigator.serviceWorker.removeEventListener('controllerchange', check); }
-      function check() {
-        if (navigator.serviceWorker.controller?.scriptURL === registration.active?.scriptURL && registration.active) {
-          done(); resolve();
-        }
-      }
-      navigator.serviceWorker.addEventListener('controllerchange', check);
-      check();
-    });
-  }
-
-  function request(path) {
-    return new Promise((resolve, reject) => {
-      const worker = navigator.serviceWorker.controller;
-      if (!worker || worker.scriptURL !== new URL('worker.js', base).href) return reject(Error('worker'));
-      const channel = new MessageChannel();
-      const timer = setTimeout(() => { channel.port1.close(); reject(Error('timeout')); }, 60000);
-      channel.port1.onmessage = event => {
-        clearTimeout(timer); channel.port1.close();
-        if (event.data.error) reject(Error('connection')); else resolve(event.data);
-      };
-      worker.postMessage({path}, [channel.port2]);
-    });
+  async function request(path) {
+    if (typeof path !== 'string' || path.length > 4096 || !/^\/(?!\/)/.test(path) || /[\\#\u0000-\u001f]/.test(path)) {
+      throw Error('route');
+    }
+    const result = await LuchiLink.read(path);
+    if (result.type.split(';')[0] !== 'text/html') throw Error('type');
+    return result;
   }
 
   function localRoute(href, relativeTo) {
@@ -64,8 +42,12 @@
     const template = document.createElement('template');
     template.innerHTML = html;
     const tree = template.content;
-    for (const el of tree.querySelectorAll('script,iframe,object,embed,base,meta,title,template,source,video,audio,track,style[media="print"]')) el.remove();
+    for (const el of tree.querySelectorAll('script,iframe,object,embed,base,meta,title,template,source,video,audio,track,animate,animateMotion,animateTransform,set,foreignObject,math,style[media="print"]')) el.remove();
+    // Only the bundled stylesheets may load remote resources.
+    const unsafeCss = /[\\]|@import|url\s*\(|(?:-webkit-)?image-set\s*\(|@font-face/i;
     for (const el of tree.querySelectorAll('*')) {
+      if (el.localName === 'style' && unsafeCss.test(el.textContent)) { el.remove(); continue; }
+      if (el.hasAttribute('style') && unsafeCss.test(el.getAttribute('style'))) el.removeAttribute('style');
       const href = el.getAttribute('href');
       const action = el.getAttribute('action');
       const row = /^location\.href=['"](\/(?:patients|chat)\/[A-Za-z0-9_-]+)['"];?$/.exec(el.getAttribute('onclick') || '');
@@ -145,6 +127,7 @@
       if (sequence !== generation) return;
       const html = new TextDecoder().decode(reply.body);
       if (!html) throw Error('page');
+      frame.hidden = true;
       frame.onload = () => {
         if (sequence !== generation) return;
         bindFrame(path);
@@ -166,12 +149,11 @@
   async function start() {
     try {
       if (window.top !== window.self) return notice('Откройте личную ссылку в отдельной вкладке Safari.');
-      await register();
       if (invitation) {
         notice('Подключите этот браузер, чтобы открыть расписание с домашнего ПК.', 'Подключить iPhone', async () => {
           button.disabled = true;
           try {
-            const keys = await window.redeemLuchiInvite(invitation, await LuchiLink.resolveGateway());
+            const keys = await window.redeemLuchiInvite(invitation, LuchiLink.gateway);
             invitation = '';
             await LuchiLink.saveKeys(keys);
             notice('Открываем календарь…');

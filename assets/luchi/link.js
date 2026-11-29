@@ -1,11 +1,11 @@
-/* Shared by the entry page and its scoped service worker. */
+/* Device-bound keys and the authenticated transport for the mobile dashboard. */
 (() => {
   'use strict';
   const text = new TextEncoder();
   const json = new TextDecoder('utf-8', {fatal: true});
   const tag = 'luchi-web-v1:';
-  const release = 'https://api.github.com/repos/alexbayov/psych-site/releases/tags/luchi-connection';
-  let address, lookup, database;
+  const gateway = 'https://luchi-5-175-188-229.sslip.io';
+  let database;
 
   function decode(value) {
     if (typeof value !== 'string' || !/^[A-Za-z0-9_-]*$/.test(value)) throw Error('encoding');
@@ -59,28 +59,11 @@
 
   function loadKeys() { return keyRecord('readonly', store => store.get('keys')); }
 
-  async function resolveGateway(force = false) {
-    if (!force && address && address.until > Date.now()) return address.url;
-    if (lookup) return lookup;
-    lookup = (async () => {
-      const response = await fetch(release, {credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store',
-        redirect: 'error', signal: AbortSignal.timeout(12000)});
-      if (!response.ok) throw Error('locator');
-      const {url} = JSON.parse((await response.json()).body);
-      if (typeof url !== 'string' || !/^https:\/\/[a-z0-9]+(?:-[a-z0-9]+)*\.trycloudflare\.com$/.test(url)) {
-        throw Error('gateway address');
-      }
-      address = {url, until: Date.now() + 60000};
-      return url;
-    })();
-    try { return await lookup; } finally { lookup = null; }
-  }
-
   function parameters(side, id, iv) {
     return {name: 'AES-GCM', iv, additionalData: text.encode(tag + side + ':' + id)};
   }
 
-  async function exchange(path, keys, gateway) {
+  async function exchange(path, keys) {
     const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('');
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const request = {path, ts: Math.floor(Date.now() / 1000)};
@@ -105,15 +88,8 @@
   async function read(path) {
     const keys = await loadKeys();
     if (!keys) throw Error('unpaired');
-    const gateway = await resolveGateway();
-    try {
-      return await exchange(path, keys, gateway);
-    } catch (error) {
-      const next = await resolveGateway(true);
-      if (next === gateway) throw error;
-      return exchange(path, keys, next);
-    }
+    return exchange(path, keys);
   }
 
-  self.LuchiLink = Object.freeze({saveKeys, loadKeys, resolveGateway, read});
+  self.LuchiLink = Object.freeze({saveKeys, loadKeys, gateway, read});
 })();
