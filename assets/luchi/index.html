@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-gMDjcPe5kjnue6wb/tN9vjkKhv03BK35Z8DSa6RJ+dM='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data:; connect-src https://api.github.com https://*.trycloudflare.com; worker-src 'self'; frame-src 'self' about:; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <script>window.luchiInvitation=location.hash.slice(1);if(location.hash)history.replaceState(null,'',location.pathname);</script>
+  <title>Лучи · Расписание</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="entry.css">
+  <script defer src="link.js"></script>
+  <script defer src="enroll.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <main id="entry">
+    <section>
+      <p class="brand">Лучи</p>
+      <h1>Расписание</h1>
+      <p id="message" role="status" aria-live="polite">Подключаемся…</p>
+      <button id="action" type="button" hidden></button>
+      <noscript>Для просмотра расписания включите JavaScript в Safari.</noscript>
+    </section>
+  </main>
+  <iframe id="dashboard" title="Дашборд Лучи" sandbox="allow-same-origin allow-forms" referrerpolicy="no-referrer" hidden></iframe>
+</body>
+</html>
