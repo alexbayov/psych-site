@@ -7,6 +7,9 @@
   const entry = document.getElementById('entry');
   const message = document.getElementById('message');
   const button = document.getElementById('action');
+  const homeLaunch = navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches ||
+    new URLSearchParams(location.search).get('launch') === 'home';
+  const bookmarkPath = location.pathname + (homeLaunch ? '?launch=home' : '');
   const codeForm = document.getElementById('code-form');
   const codeInput = document.getElementById('connection-code');
   const codePattern = /^[A-Za-z0-9_-]{43}$/;
@@ -221,7 +224,7 @@
       if (push && currentPath !== path) {
         const id = crypto.randomUUID();
         routes.set(id, path);
-        history.pushState({id}, '', location.pathname);
+        history.pushState({id}, '', bookmarkPath);
       }
       currentPath = path;
     } catch (error) {
@@ -233,11 +236,13 @@
   }
 
   function manualConnection() {
-    return codeForm && codeInput && new URLSearchParams(location.search).get('connect') === '1';
+    return homeLaunch || new URLSearchParams(location.search).get('connect') === '1';
   }
 
   function clearConnectQuery() {
-    if (manualConnection()) history.replaceState(history.state, '', location.pathname);
+    if (manualConnection() && location.pathname + location.search !== bookmarkPath) {
+      history.replaceState(history.state, '', bookmarkPath);
+    }
   }
 
   async function connect(code, retry) {
@@ -263,6 +268,14 @@
   }
 
   function showCodeForm() {
+    if (!codeForm || !codeInput) {
+      // Some existing shortcuts still serve the entry markup from before the form.
+      notice('Введите код из личного приглашения.', 'Код подключения', () => {
+        const code = window.prompt('Код подключения')?.trim();
+        if (codePattern.test(code || '')) connect(code, showCodeForm);
+      });
+      return;
+    }
     notice('Вставьте код из личного приглашения.');
     codeForm.hidden = false;
   }
@@ -299,7 +312,7 @@
   window.addEventListener('hashchange', () => {
     if (!location.hash) return;
     invitation = location.hash.slice(1);
-    history.replaceState(null, '', location.pathname);
+    history.replaceState(null, '', bookmarkPath);
     ++generation;
     start();
   });

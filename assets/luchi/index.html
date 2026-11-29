@@ -5,14 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow,noarchive">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-gMDjcPe5kjnue6wb/tN9vjkKhv03BK35Z8DSa6RJ+dM='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data:; connect-src https://luchi-5-175-188-229.sslip.io; frame-src 'self' about:; base-uri 'none'; form-action 'none'; object-src 'none'">
-  <script>window.luchiInvitation=location.hash.slice(1);if(location.hash)history.replaceState(null,'',location.pathname);</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Qa6jNJdyTwaC3du3ukHusIISqmNDFXSByndRb5OQ3RE='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; manifest-src 'self'; connect-src https://luchi-5-175-188-229.sslip.io; frame-src 'self' about:; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <script>window.luchiInvitation=location.hash.slice(1);if(location.hash){const home=new URLSearchParams(location.search).get('launch')==='home';history.replaceState(null,'',location.pathname+(home?'?launch=home':''));}</script>
   <title>Лучи · Расписание</title>
-  <link rel="icon" href="data:,">
+  <meta name="theme-color" content="#f6f7f8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Лучи">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/luchi-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/luchi-180.png">
   <link rel="stylesheet" href="entry.css?v=7c972827d318">
   <script defer src="link.js?v=73586497b7e6"></script>
   <script defer src="enroll.js?v=9f8957089c03"></script>
-  <script defer src="app.js?v=e3217eb3fb4e"></script>
+  <script defer src="app.js?v=192da6da13f7"></script>
 </head>
 <body>
   <main id="entry" hidden>
